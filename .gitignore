@@ -1,0 +1,33 @@
+# Vivado temporary and auto-generated files
+*.log
+*.jou
+*.str
+*.os
+*.zip
+*.vdi
+*.vds
+*.pb
+*.wdf
+*.dir
+*.prm
+*.bxml
+
+# Project-specific auto-generated folders
+SoftCoreProcessor.cache/
+SoftCoreProcessor.hw/
+SoftCoreProcessor.ip_user_files/
+SoftCoreProcessor.runs/
+SoftCoreProcessor.sim/
+SoftCoreProcessor.gen/
+
+# Simulation binary outputs
+xsim.dir/
+xvlog.pb
+xelab.pb
+*.wdb
+
+# Webtalk/Usage data
+usage_statistics_webtalk.xml
+usage_statistics_webtalk.html
+webtalk.log
+webtalk.jou
