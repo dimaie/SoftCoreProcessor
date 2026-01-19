@@ -1,9 +1,12 @@
 module top_uart_echo (
     input  wire clk,
-    output  wire sel,
+    input  wire rst,
+    input  wire btn_toggle,
+    output wire sel,
     output [6:0] seg,
-    input  wire uart_rx_pin, // This will be Arty IO0 (T14)
-    output wire uart_tx_pin  // This will be Arty IO1 (U12)
+    output wire [2:0] led,
+    input  wire uart_rx_pin,
+    output wire uart_tx_pin  
 );
 
     wire [7:0] rx_data;
@@ -27,11 +30,61 @@ module top_uart_echo (
         .tx_busy(tx_busy)
     );
     
-    ssd_mux display_unit (
+    // State definitions
+    localparam STATE_A_HI  = 3'd0;
+    localparam STATE_A_LO  = 3'd1;
+    localparam STATE_B_HI  = 3'd2;
+    localparam STATE_B_LO  = 3'd3;
+    localparam STATE_OP    = 3'd4;
+
+    reg [2:0]  state = STATE_A_HI;
+    reg [15:0] regA, regB;
+    reg [7:0]  regOP;
+
+    always @(posedge clk) begin
+        if (rst) begin
+            state <= STATE_A_HI;
+            regA <= 16'h0; regB <= 16'h0; regOP <= 8'h0;
+        end else if (rx_done) begin
+            case (state)
+                STATE_A_HI: begin regA[15:8] <= rx_data; state <= STATE_A_LO; end
+                STATE_A_LO: begin regA[7:0]  <= rx_data; state <= STATE_B_HI; end
+                STATE_B_HI: begin regB[15:8] <= rx_data; state <= STATE_B_LO; end
+                STATE_B_LO: begin regB[7:0]  <= rx_data; state <= STATE_OP;   end
+                STATE_OP:   begin regOP      <= rx_data; state <= STATE_A_HI; end
+            endcase
+        end
+    end
+    wire [15:0] alu_result;
+    
+alu my_alu (
+        .a(regA),
+        .b(regB),
+        .opcode(regOP[2:0]), 
+        .result(alu_result),
+        .zero()
+    );    
+    
+    wire display_high_byte;
+
+    assign led[0] = (alu_result == 16'h0000); // Zero Flag
+    assign led[1] = alu_result[15];           // Negative Flag (Sign bit)
+    assign led[2] = display_high_byte; // Visual indicator
+    
+    button_toggle view_selector (
         .clk(clk),
-        .val(rx_data), // The 8-bit wire coming from your uart_rx
-        .seg(seg),     // Connect these to JB pins in XDC
-        .sel(sel)      // Connect this to JB10 in XDC
+        .rst(rst),
+        .btn_in(btn_toggle), // Physical BTN1
+        .state_out(display_high_byte)
     );
 
+    // Use the module's output to drive the display mux
+    wire [7:0] display_value = (display_high_byte) ? alu_result[15:8] : alu_result[7:0];
+    
+    ssd_mux display_unit (
+        .clk(clk),
+        .val(display_value), // Use the wire that switches based on display_high_byte
+        .seg(seg),
+        .sel(sel)
+    );
 endmodule
